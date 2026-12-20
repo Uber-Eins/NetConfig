@@ -23,11 +23,7 @@ pub async fn run() -> AppResult<()> {
     dedup::run(&config.temp_dir)?;
 
     if let Some(output_dir) = config.output_dir.as_deref() {
-        output::export_results(
-            &config.temp_dir,
-            output_dir,
-            &config.mem_optimised_categories(),
-        )?;
+        output::export_results(&config, output_dir)?;
     }
 
     println!("\n========================================");
@@ -39,7 +35,7 @@ pub async fn run() -> AppResult<()> {
 
 fn print_banner() {
     println!("========================================");
-    println!("       Seshat v0.1.5");
+    println!("       Seshat v{}", env!("CARGO_PKG_VERSION"));
     println!("========================================\n");
 }
 
@@ -52,25 +48,18 @@ fn print_config_summary(config: &Config) {
         } else {
             ""
         };
-        match category.geosite.as_deref() {
-            Some(geosite) => {
-                println!(
-                    "  - {}: {} 个URL, geosite={}{}",
-                    name,
-                    category.urls.len(),
-                    geosite,
-                    memory_optimisation
-                );
-            }
-            None => {
-                println!(
-                    "  - {}: {} 个URL{}",
-                    name,
-                    category.urls.len(),
-                    memory_optimisation
-                );
-            }
-        }
+        let geosite = if category.geosite.is_empty() {
+            String::new()
+        } else {
+            format!(", geosite={}", category.geosite.join(", "))
+        };
+        println!(
+            "  - {}: {} 个URL{}{}",
+            name,
+            category.urls.len(),
+            geosite,
+            memory_optimisation
+        );
     }
     println!();
 }

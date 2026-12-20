@@ -1,8 +1,9 @@
-use ipnet::{Ipv4Net, Ipv6Net};
+use aho_corasick::AhoCorasick;
+use ipnet::{IpNet, Ipv4Net, Ipv6Net};
 use rayon::prelude::*;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
-use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -24,161 +25,34 @@ struct Rule {
     original_line: String,
 }
 
-/// 域名后缀Trie树节点
-#[derive(Default)]
-struct SuffixTrieNode {
-    children: HashMap<String, SuffixTrieNode>,
-    is_end: bool, // 标记是否是一个完整的后缀规则
-}
-
-/// 域名后缀Trie树（反向存储域名段）
-struct SuffixTrie {
-    root: SuffixTrieNode,
-}
-
-impl SuffixTrie {
-    fn new() -> Self {
-        SuffixTrie {
-            root: SuffixTrieNode::default(),
-        }
-    }
-
-    /// 插入一个域名后缀（如 test.com -> ["com", "test"]）
-    fn insert(&mut self, suffix: &str) {
-        let parts: Vec<&str> = suffix.split('.').rev().collect();
-        let mut node = &mut self.root;
-        for part in parts {
-            node = node.children.entry(part.to_lowercase()).or_default();
-        }
-        node.is_end = true;
-    }
-
-    /// 检查给定域名是否被某个后缀覆盖
-    fn is_covered(&self, domain: &str) -> bool {
-        let parts: Vec<&str> = domain.split('.').rev().collect();
-        let mut node = &self.root;
-        for part in parts {
-            let lower = part.to_lowercase();
-            if let Some(child) = node.children.get(&lower) {
-                if child.is_end {
-                    return true; // 找到一个匹配的后缀
-                }
-                node = child;
-            } else {
-                return false;
-            }
-        }
-        false
-    }
-
-    /// 检查给定后缀是否被另一个更短的后缀覆盖
-    fn is_suffix_covered(&self, suffix: &str) -> bool {
-        let parts: Vec<&str> = suffix.split('.').rev().collect();
-        let mut node = &self.root;
-        for (i, part) in parts.iter().enumerate() {
-            let lower = part.to_lowercase();
-            if let Some(child) = node.children.get(&lower) {
-                // 如果在到达末尾之前找到了一个结束标记，说明有更短的后缀覆盖了当前后缀
-                if child.is_end && i < parts.len() - 1 {
-                    return true;
-                }
-                node = child;
-            } else {
-                return false;
-            }
-        }
-        false
-    }
-}
-
-fn deduplicate_ipv4_rules(rules: HashMap<Ipv4Net, Rule>) -> Vec<Rule> {
-    let mut rules = rules.into_iter().collect::<Vec<_>>();
-    rules.sort_unstable_by(|(left, _), (right, _)| {
-        u32::from(left.network())
-            .cmp(&u32::from(right.network()))
-            .then_with(|| u32::from(right.broadcast()).cmp(&u32::from(left.broadcast())))
-    });
-
-    let mut covered_until = None;
-    let mut result = Vec::with_capacity(rules.len());
-
-    for (network, rule) in rules {
-        let end = u32::from(network.broadcast());
-        if covered_until.is_some_and(|covered_end| end <= covered_end) {
-            continue;
-        }
-
-        covered_until = Some(end);
-        result.push(rule);
-    }
-
-    result
-}
-
-fn deduplicate_ipv6_rules(rules: HashMap<Ipv6Net, Rule>) -> Vec<Rule> {
-    let mut rules = rules.into_iter().collect::<Vec<_>>();
-    rules.sort_unstable_by(|(left, _), (right, _)| {
-        u128::from(left.network())
-            .cmp(&u128::from(right.network()))
-            .then_with(|| u128::from(right.broadcast()).cmp(&u128::from(left.broadcast())))
-    });
-
-    let mut covered_until = None;
-    let mut result = Vec::with_capacity(rules.len());
-
-    for (network, rule) in rules {
-        let end = u128::from(network.broadcast());
-        if covered_until.is_some_and(|covered_end| end <= covered_end) {
-            continue;
-        }
-
-        covered_until = Some(end);
-        result.push(rule);
-    }
-
-    result
+// 域名已在解析时转小写，只需按标签边界查询父域，不分配子串。
+fn parent_covered(name: &str, suffixes: &HashSet<&str>) -> bool {
+    name.match_indices('.')
+        .any(|(i, _)| suffixes.contains(&name[i + 1..]))
 }
 
 /// 解析单行规则
 fn parse_rule(line: &str) -> Option<Rule> {
-    let line = line.trim();
+    let line = line.trim_start_matches('\u{feff}').trim();
     if line.is_empty() || line.starts_with('#') {
         return None;
     }
 
-    parse_ruleset_line(line)
-}
-
-fn parse_ruleset_line(line: &str) -> Option<Rule> {
-    let mut parts = line.splitn(3, ',');
-    let rule_type_raw = parts.next()?;
-    let Some(value) = parts.next() else {
-        return Some(Rule {
-            rule_type: RuleType::Other,
-            original_line: line.to_string(),
-        });
-    };
-
-    let rule_type_str = rule_type_raw.trim().to_uppercase();
-    let value = value.trim();
-
-    let rule_type = match rule_type_str.as_str() {
-        "DOMAIN" => RuleType::Domain(value.to_lowercase()),
-        "DOMAIN-SUFFIX" => RuleType::DomainSuffix(value.to_lowercase()),
-        "DOMAIN-KEYWORD" => RuleType::DomainKeyword(value.to_lowercase()),
-        "IP-CIDR" => {
-            if let Ok(net) = value.parse::<Ipv4Net>() {
-                RuleType::IpCidr(net)
-            } else {
-                RuleType::Other
-            }
+    let mut parts = line.split(',');
+    let kind = parts.next()?.trim();
+    let rule_type = match parts.next().map(str::trim) {
+        Some(v) if kind.eq_ignore_ascii_case("DOMAIN-SUFFIX") => {
+            RuleType::DomainSuffix(v.to_lowercase())
         }
-        "IP-CIDR6" => {
-            if let Ok(net) = value.parse::<Ipv6Net>() {
-                RuleType::IpCidr6(net)
-            } else {
-                RuleType::Other
-            }
+        Some(v) if kind.eq_ignore_ascii_case("DOMAIN") => RuleType::Domain(v.to_lowercase()),
+        Some(v) if kind.eq_ignore_ascii_case("DOMAIN-KEYWORD") => {
+            RuleType::DomainKeyword(v.to_lowercase())
+        }
+        Some(v) if kind.eq_ignore_ascii_case("IP-CIDR") => {
+            v.parse().map_or(RuleType::Other, RuleType::IpCidr)
+        }
+        Some(v) if kind.eq_ignore_ascii_case("IP-CIDR6") => {
+            v.parse().map_or(RuleType::Other, RuleType::IpCidr6)
         }
         _ => RuleType::Other,
     };
@@ -191,34 +65,16 @@ fn parse_ruleset_line(line: &str) -> Option<Rule> {
 
 /// 读取单个文件的所有规则
 fn read_rules_from_file(file_path: &Path) -> Result<Vec<Rule>, String> {
-    let file = File::open(file_path)
-        .map_err(|error| format!("无法打开规则文件 {:?}: {}", file_path, error))?;
-
-    let reader = BufReader::with_capacity(1024 * 1024, file); // 1MB buffer
-    let mut rules = Vec::new();
-
-    for (index, line) in reader.lines().enumerate() {
-        let line = line.map_err(|error| {
-            format!(
-                "读取规则文件 {:?} 第 {} 行失败: {}",
-                file_path,
-                index + 1,
-                error
-            )
-        })?;
-        if let Some(rule) = parse_rule(&line) {
-            rules.push(rule);
-        }
-    }
-
-    Ok(rules)
+    let text = std::fs::read_to_string(file_path)
+        .map_err(|e| format!("读取规则文件 {file_path:?} 失败: {e}"))?;
+    Ok(text.lines().filter_map(parse_rule).collect())
 }
 
 /// 扫描目录获取所有规则文件
 fn scan_rule_files(base_path: &Path) -> Result<BTreeMap<String, Vec<PathBuf>>, String> {
     let mut files_by_category = BTreeMap::<String, Vec<PathBuf>>::new();
 
-    for entry in WalkDir::new(base_path) {
+    for entry in WalkDir::new(base_path).sort_by_file_name() {
         let entry = entry.map_err(|error| format!("扫描规则目录失败: {}", error))?;
         if !entry.file_type().is_file() {
             continue;
@@ -243,119 +99,68 @@ fn scan_rule_files(base_path: &Path) -> Result<BTreeMap<String, Vec<PathBuf>>, S
 }
 
 /// 单个分类内的去重逻辑
-fn deduplicate_category_rules(rules: Vec<Rule>) -> Vec<Rule> {
-    let total_rules = rules.len();
+fn deduplicate_category_rules(mut rules: Vec<Rule>) -> Vec<Rule> {
+    use RuleType::*;
+    let mut domains = HashSet::new();
+    let mut suffixes = HashSet::new();
+    let mut keywords = HashSet::new();
+    let mut others = HashSet::new();
+    let mut networks = BTreeMap::new();
+    let mut keep = vec![false; rules.len()];
 
-    // 第一步：收集所有规则
-    let mut domains: Vec<(String, Rule)> = Vec::new();
-    let mut domain_suffixes: Vec<(String, Rule)> = Vec::new();
-    let mut domain_keywords: HashSet<String> = HashSet::new();
-    let mut domain_keyword_rules: Vec<Rule> = Vec::new();
-    let mut ipv4_rules: HashMap<Ipv4Net, Rule> = HashMap::new();
-    let mut ipv6_rules: HashMap<Ipv6Net, Rule> = HashMap::new();
-    let mut other_rules: Vec<Rule> = Vec::new();
+    // 索引借用原始规则，标记后原地压缩。
+    for (i, rule) in rules.iter().enumerate() {
+        keep[i] = match &rule.rule_type {
+            Domain(d) => domains.insert(d.as_str()),
+            DomainSuffix(d) => suffixes.insert(d.as_str()),
+            DomainKeyword(k) => keywords.insert(k.as_str()),
+            Other => others.insert(rule.original_line.as_str()),
+            IpCidr(net) => {
+                networks.insert(IpNet::V4(net.trunc()), i);
+                false
+            }
+            IpCidr6(net) => {
+                networks.insert(IpNet::V6(net.trunc()), i);
+                false
+            }
+        };
+    }
 
-    for rule in rules {
-        match &rule.rule_type {
-            RuleType::Domain(d) => {
-                domains.push((d.clone(), rule));
-            }
-            RuleType::DomainSuffix(s) => {
-                domain_suffixes.push((s.clone(), rule));
-            }
-            RuleType::DomainKeyword(k) => {
-                domain_keywords.insert(k.clone());
-                domain_keyword_rules.push(rule);
-            }
-            RuleType::IpCidr(net) => {
-                ipv4_rules.insert(*net, rule);
-            }
-            RuleType::IpCidr6(net) => {
-                ipv6_rules.insert(*net, rule);
-            }
-            RuleType::Other => {
-                other_rules.push(rule);
-            }
+    // 规范化后按网络地址、前缀长度排序，父网段排在子网段之前。
+    let mut end = None;
+    for (net, i) in networks {
+        if end.is_none_or(|last| net.broadcast() > last) {
+            end = Some(net.broadcast());
+            keep[i] = true;
         }
     }
 
-    let mut result: Vec<Rule> = Vec::with_capacity(total_rules);
-
-    // 第二步：处理DOMAIN-KEYWORD（优先级最高，直接保留）
-    // 先去重keyword本身
-    let mut seen_keywords: HashSet<String> = HashSet::new();
-    for rule in domain_keyword_rules {
-        if let RuleType::DomainKeyword(k) = &rule.rule_type
-            && seen_keywords.insert(k.clone())
-        {
-            result.push(rule);
+    let matcher = if keywords.is_empty() {
+        None
+    } else {
+        AhoCorasick::new(&keywords).ok()
+    };
+    let matches_keyword = |name: &str| match &matcher {
+        Some(ac) => ac.is_match(name),
+        None => keywords.iter().any(|&kw| name.contains(kw)),
+    };
+    keep.par_iter_mut().zip(&rules).for_each(|(keep, rule)| {
+        if !*keep {
+            return;
         }
-    }
-
-    // 第三步：处理DOMAIN-SUFFIX
-    // 1. 先过滤掉被DOMAIN-KEYWORD覆盖的后缀
-    // 2. 构建Trie树去除被更短后缀覆盖的规则
-    let filtered_suffixes: Vec<(String, Rule)> = domain_suffixes
-        .into_iter()
-        .filter(|(suffix, _)| {
-            // 检查是否被某个keyword覆盖
-            !domain_keywords.iter().any(|kw| suffix.contains(kw))
-        })
-        .collect();
-
-    // 构建后缀Trie
-    let mut suffix_trie = SuffixTrie::new();
-    let mut suffix_set: HashSet<String> = HashSet::new();
-
-    // 先按长度排序，短的优先（更宽泛的规则）
-    let mut filtered_suffixes = filtered_suffixes;
-    filtered_suffixes.sort_unstable_by_key(|(s, _)| s.len());
-
-    for (suffix, _) in &filtered_suffixes {
-        if !suffix_trie.is_suffix_covered(suffix) && suffix_set.insert(suffix.clone()) {
-            suffix_trie.insert(suffix);
-        }
-    }
-
-    // 保留非冗余的后缀规则
-    let mut seen_suffixes: HashSet<String> = HashSet::new();
-    for (suffix, rule) in filtered_suffixes {
-        if suffix_set.contains(&suffix) && seen_suffixes.insert(suffix) {
-            result.push(rule);
-        }
-    }
-
-    // 第四步：处理DOMAIN
-    // 过滤掉被DOMAIN-KEYWORD或DOMAIN-SUFFIX覆盖的域名
-    let mut seen_domains: HashSet<String> = HashSet::new();
-    for (domain, rule) in domains {
-        // 检查是否被keyword覆盖
-        let covered_by_keyword = domain_keywords.iter().any(|kw| domain.contains(kw));
-        if covered_by_keyword {
-            continue;
-        }
-
-        // 检查是否被suffix覆盖
-        if suffix_trie.is_covered(&domain) {
-            continue;
-        }
-
-        // 去重
-        if seen_domains.insert(domain) {
-            result.push(rule);
-        }
-    }
-
-    // 第五步：处理IP-CIDR
-    result.extend(deduplicate_ipv4_rules(ipv4_rules));
-
-    // 第六步：处理IP-CIDR6
-    result.extend(deduplicate_ipv6_rules(ipv6_rules));
-
-    // 第七步：添加其他规则
-    result.extend(other_rules);
-
-    result
+        let name = match &rule.rule_type {
+            Domain(d) if suffixes.contains(d.as_str()) => {
+                *keep = false;
+                return;
+            }
+            Domain(d) | DomainSuffix(d) => d,
+            _ => return,
+        };
+        *keep = !matches_keyword(name) && !parent_covered(name, &suffixes);
+    });
+    let mut flags = keep.into_iter();
+    rules.retain(|_| flags.next().unwrap());
+    rules
 }
 
 /// 获取规则的排序权重
@@ -376,7 +181,7 @@ fn write_category_rules(
     mut rules: Vec<Rule>,
     base_path: &Path,
 ) -> Result<(), String> {
-    rules.sort_unstable_by(|left, right| {
+    rules.par_sort_unstable_by(|left, right| {
         rule_order(left)
             .cmp(&rule_order(right))
             .then_with(|| left.original_line.cmp(&right.original_line))
@@ -469,23 +274,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_suffix_trie() {
-        let mut trie = SuffixTrie::new();
-        trie.insert("test.com");
-
-        assert!(trie.is_covered("1.test.com"));
-        assert!(trie.is_covered("a.b.test.com"));
-        assert!(!trie.is_covered("test.org"));
-        assert!(!trie.is_covered("nottest.com"));
+    fn test_suffix_boundaries() {
+        let suffixes = HashSet::from(["test.com"]);
+        assert!(!parent_covered("test.com", &suffixes));
+        assert!(parent_covered("1.test.com", &suffixes));
+        assert!(parent_covered("a.b.test.com", &suffixes));
+        assert!(!parent_covered("test.org", &suffixes));
+        assert!(!parent_covered("nottest.com", &suffixes));
     }
 
     #[test]
     fn test_suffix_coverage() {
-        let mut trie = SuffixTrie::new();
-        trie.insert("com");
-
-        assert!(trie.is_suffix_covered("test.com"));
-        assert!(trie.is_suffix_covered("example.com"));
+        let rules = [
+            "DOMAIN,test.com",
+            "DOMAIN-SUFFIX,test.com",
+            "DOMAIN-SUFFIX,com",
+            "DOMAIN-SUFFIX,example.com",
+            "DOMAIN-SUFFIX,COM",
+        ];
+        let result = deduplicate_category_rules(rules.into_iter().filter_map(parse_rule).collect());
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].original_line, "DOMAIN-SUFFIX,com");
     }
 
     #[test]

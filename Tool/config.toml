@@ -10,32 +10,34 @@ concurrent_downloads = 16
 
 # 分类定义
 # 格式: [categories.分类名]
-#       geosite = "CN"                      # 可选
+#       geosite = "CN"                      # 可选，也可填名称数组
 #       geosite_db = "https://.../geosite.dat"  # geosite 配套数据库
 #       mem_optimise = true                  # 可选，分别输出 domain/ipcidr MRS
 #       urls = ["url1", "url2", ...]
 
 [categories.REJECT]
 mem_optimise = true
-geosite = "category-ads-all"
+geosite = ["category-ads-all", "category-telemetry"]
 geosite_db = "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
 urls = [
-    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/Advertising/Advertising_All.list",
+    "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanAD.list",
+    "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanProgramAD.list",
+    "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanEasyList.list",
+    "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanEasyListChina.list",
+    "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanEasyPrivacy.list",
+    { url = "https://raw.githubusercontent.com/sve1r/Rules-For-Quantumult-X/develop/Rules/Advertising/Hijacking.list", format = "quantumult-x" },
     "https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-surge.txt",
-    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Hijacking/Hijacking.list",
-    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/Privacy/Privacy.list",
-    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/EasyPrivacy/EasyPrivacy_All.list",
-    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/BlockHttpDNS/BlockHttpDNS.list",
-    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/Merge/HTTPDNS.list",
+    "https://raw.githubusercontent.com/VirgilClyne/GetSomeFries/main/ruleset/HTTPDNS.Block.list",
+    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/.Merge/HTTPDNS.list",
     "https://raw.githubusercontent.com/app2smile/rules/master/rule/tieba-ad.list",
-    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/Merge/REJECT.list",
+    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/.Merge/REJECT.list",
 ]
 
 [categories.LLM]
 urls = [
-    "https://magicrule.pages.dev/data/_shared/artifacts/GlobalAI_rules_7591fffa97b1e679.list",
-    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/Merge/Anthropic.list",
-    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/Merge/AppleAI.list",
+    "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/classical/category-ai-!cn.list",
+    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/.Merge/Anthropic.list",
+    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/.Merge/AppleAI.list",
 ]
 
 [categories.CN]
@@ -43,6 +45,6 @@ mem_optimise = true
 geosite = "CN"
 geosite_db = "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
 urls = [
-    "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/refs/heads/master/rule/Surge/ChinaMaxNoIP/ChinaMaxNoIP_All.list",
-    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/Merge/China-ASN.list",
+    "https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/direct.txt",
+    "https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/.Merge/China-ASN.list",
 ]

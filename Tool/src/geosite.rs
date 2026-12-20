@@ -1,5 +1,6 @@
 use crate::AppResult;
 use prost::{Enumeration, Message};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -65,46 +66,59 @@ struct GeositeSelector<'a> {
     attr: Option<&'a str>,
 }
 
-pub(crate) fn write_rules_file(
-    bytes: &[u8],
-    selector: &str,
-    output_path: &Path,
-) -> AppResult<usize> {
-    let rules = extract_rules(bytes, selector)?;
+pub(crate) struct Database(GeoSiteList);
 
-    let output = if rules.is_empty() {
-        String::new()
-    } else {
+impl Database {
+    pub(crate) fn decode(bytes: &[u8]) -> AppResult<Self> {
+        GeoSiteList::decode(bytes)
+            .map(Self)
+            .map_err(|error| format!("解析 geosite.dat 失败: {}", error))
+    }
+
+    pub(crate) fn write_rules_file(&self, selector: &str, output_path: &Path) -> AppResult<usize> {
+        let rules = self.extract_rules(selector)?;
+
         let mut output = rules.join("\n");
-        output.push('\n');
-        output
-    };
+        if !output.is_empty() {
+            output.push('\n');
+        }
+        fs::write(output_path, output)
+            .map_err(|error| format!("写入 geosite 规则失败 {:?}: {}", output_path, error))?;
 
-    fs::write(output_path, output)
-        .map_err(|error| format!("写入 geosite 规则失败 {:?}: {}", output_path, error))?;
+        Ok(rules.len())
+    }
 
-    Ok(rules.len())
+    fn extract_rules(&self, selector: &str) -> AppResult<Vec<String>> {
+        let selector = parse_selector(selector)?;
+        let entry = self
+            .0
+            .entry
+            .iter()
+            .find(|entry| site_code(entry).eq_ignore_ascii_case(selector.list))
+            .ok_or_else(|| format!("geosite 中不存在条目 {}", selector.list))?;
+
+        Ok(entry
+            .domain
+            .iter()
+            .filter(|domain| matches_attribute(domain, selector.attr))
+            .map(to_ruleset_line)
+            .collect())
+    }
 }
 
-fn extract_rules(bytes: &[u8], selector: &str) -> AppResult<Vec<String>> {
-    let selector = parse_selector(selector)?;
-    let geosite =
-        GeoSiteList::decode(bytes).map_err(|error| format!("解析 geosite.dat 失败: {}", error))?;
-
-    let entry = geosite
-        .entry
-        .iter()
-        .find(|entry| site_code(entry).eq_ignore_ascii_case(selector.list))
-        .ok_or_else(|| format!("geosite 中不存在条目 {}", selector.list))?;
-
-    let rules = entry
-        .domain
-        .iter()
-        .filter(|domain| matches_attribute(domain, selector.attr))
-        .map(to_ruleset_line)
-        .collect::<Vec<_>>();
-
-    Ok(rules)
+pub(crate) fn validate_selectors(selectors: &[String]) -> AppResult<()> {
+    let mut seen = BTreeSet::new();
+    for selector in selectors {
+        let parsed = parse_selector(selector)?;
+        let key = (
+            parsed.list.to_ascii_lowercase(),
+            parsed.attr.map(str::to_ascii_lowercase),
+        );
+        if !seen.insert(key) {
+            return Err(format!("geosite 包含重复选择器: {}", selector));
+        }
+    }
+    Ok(())
 }
 
 fn parse_selector(selector: &str) -> AppResult<GeositeSelector<'_>> {
@@ -196,7 +210,10 @@ mod tests {
         }
         .encode_to_vec();
 
-        let rules = extract_rules(&payload, "cn").unwrap();
+        let rules = Database::decode(&payload)
+            .unwrap()
+            .extract_rules("cn")
+            .unwrap();
 
         assert_eq!(
             rules,
@@ -235,7 +252,10 @@ mod tests {
         }
         .encode_to_vec();
 
-        let rules = extract_rules(&payload, "steam@cn").unwrap();
+        let rules = Database::decode(&payload)
+            .unwrap()
+            .extract_rules("steam@cn")
+            .unwrap();
         assert_eq!(rules, vec!["DOMAIN-SUFFIX,store.steampowered.com"]);
     }
 

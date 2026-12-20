@@ -10,7 +10,7 @@ concurrent_downloads = 20
 
 # 分类定义
 # 格式: [categories.分类名]
-#       geosite = "CN"                      # 可选
+#       geosite = "CN"                      # 可选，也可填名称数组
 #       geosite_db = "https://.../geosite.dat"  # geosite 配套数据库
 #       mem_optimise = true                  # 可选，分别输出 domain/ipcidr MRS
 #       urls = ["url1", "url2", ...]
@@ -25,10 +25,14 @@ urls = [
 
 [categories.Advertising]
 mem_optimise = true
+geosite = ["category-ads-all", "category-telemetry"]
+quantumult_policy = "REJECT"
+geosite_db = "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
 urls = [
     "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanAD.list",
     "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanEasyList.list",
     "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanEasyListChina.list",
+    { url = "https://raw.githubusercontent.com/sve1r/Rules-For-Quantumult-X/develop/Rules/Advertising/Hijacking.list", format = "quantumult-x" },
 ]
 
 [categories.Proxy]

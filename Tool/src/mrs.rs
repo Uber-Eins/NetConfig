@@ -1,6 +1,6 @@
 use crate::AppResult;
 use ipnet::IpNet;
-use std::collections::BTreeMap;
+use rayon::prelude::*;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -11,15 +11,9 @@ const IPCIDR_BEHAVIOR: u8 = 1;
 const SET_VERSION: u8 = 1;
 
 #[derive(Default)]
-struct TrieNode {
-    children: BTreeMap<u8, TrieNode>,
-    is_leaf: bool,
-}
-
-#[derive(Default)]
 struct DomainSet {
     leaves: Vec<u64>,
-    label_bits: Vec<u8>,
+    label_bits: Vec<u64>,
     labels: Vec<u8>,
 }
 
@@ -41,12 +35,13 @@ pub(crate) fn write_domain_rules(rules: &[String], path: &Path) -> AppResult<()>
         return Err(format!("无法生成空的 MRS 规则集: {}", path.display()));
     }
 
-    let mut trie = TrieNode::default();
+    let mut keys = Vec::with_capacity(rules.len() * 2);
     for rule in rules {
-        insert_domain(&mut trie, rule)?;
+        insert_domain(&mut keys, rule)?;
     }
-
-    let domain_set = DomainSet::from_trie(&trie);
+    keys.par_sort_unstable();
+    keys.dedup();
+    let domain_set = DomainSet::from_sorted_keys(&keys);
     write_mrs(path, DOMAIN_BEHAVIOR, rules.len(), |writer| {
         domain_set.write_to(writer)
     })
@@ -104,42 +99,24 @@ fn write_mrs(
     Ok(())
 }
 
-fn insert_domain(root: &mut TrieNode, domain: &str) -> AppResult<()> {
+fn insert_domain(keys: &mut Vec<String>, domain: &str) -> AppResult<()> {
     if domain.is_empty()
         || domain.ends_with('.')
         || domain.starts_with(char::is_whitespace)
         || domain.ends_with(char::is_whitespace)
         || domain.contains('/')
+        || domain.contains("..")
+        || domain == "+"
     {
         return Err(format!("无法转换为 behavior=domain 的无效域名: {domain}"));
     }
 
-    let domain = domain.to_lowercase();
-    let parts = domain.split('.').collect::<Vec<_>>();
-    if parts.iter().skip(1).any(|part| part.is_empty()) {
-        return Err(format!("无法转换为 behavior=domain 的无效域名: {domain}"));
+    let reversed: String = domain.to_lowercase().chars().rev().collect();
+    if let Some(base) = reversed.strip_suffix(".+") {
+        keys.push(base.to_owned());
     }
-
-    if parts.first() == Some(&"+") {
-        let Some(base) = domain.strip_prefix("+.") else {
-            return Err(format!("无法转换为 behavior=domain 的无效域名: {domain}"));
-        };
-        insert_key(root, base);
-        insert_key(root, &domain);
-    } else {
-        insert_key(root, &domain);
-    }
-
+    keys.push(reversed);
     Ok(())
-}
-
-fn insert_key(root: &mut TrieNode, domain: &str) {
-    let mut node = root;
-    let reversed = domain.chars().rev().collect::<String>();
-    for byte in reversed.as_bytes() {
-        node = node.children.entry(*byte).or_default();
-    }
-    node.is_leaf = true;
 }
 
 fn parse_ip_range(cidr: &str) -> AppResult<IpRange> {
@@ -207,24 +184,28 @@ impl IpRange {
 }
 
 impl DomainSet {
-    fn from_trie(root: &TrieNode) -> Self {
+    // 同一前缀的键在排序后连续。逐层输出 LOUDS，只保存当前层和下一层的区间。
+    fn from_sorted_keys(keys: &[String]) -> Self {
         let mut domain_set = Self::default();
-        let mut queue = vec![root];
+        let mut level = vec![keys];
+        let mut next = Vec::new();
         let mut index = 0;
-
-        while index < queue.len() {
-            let node = queue[index];
-            if node.is_leaf {
-                set_bit(&mut domain_set.leaves, index);
+        let mut depth = 0;
+        while !level.is_empty() {
+            for mut group in level.drain(..) {
+                if group[0].len() == depth {
+                    set_bit(&mut domain_set.leaves, index);
+                    group = &group[1..];
+                }
+                for child in group.chunk_by(|a, b| a.as_bytes()[depth] == b.as_bytes()[depth]) {
+                    domain_set.labels.push(child[0].as_bytes()[depth]);
+                    next.push(child);
+                }
+                set_bit(&mut domain_set.label_bits, index + domain_set.labels.len());
+                index += 1;
             }
-
-            for (label, child) in &node.children {
-                domain_set.labels.push(*label);
-                queue.push(child);
-                domain_set.label_bits.push(0);
-            }
-            domain_set.label_bits.push(1);
-            index += 1;
+            std::mem::swap(&mut level, &mut next);
+            depth += 1;
         }
 
         domain_set
@@ -238,9 +219,8 @@ impl DomainSet {
             writer.write_all(&value.to_be_bytes())?;
         }
 
-        let packed_bitmap = pack_bits(&self.label_bits);
-        write_i64(writer, packed_bitmap.len() as i64)?;
-        for value in packed_bitmap {
+        write_i64(writer, self.label_bits.len() as i64)?;
+        for value in &self.label_bits {
             writer.write_all(&value.to_be_bytes())?;
         }
 
@@ -254,18 +234,6 @@ fn set_bit(bitmap: &mut Vec<u64>, index: usize) {
         bitmap.push(0);
     }
     bitmap[index / 64] |= 1_u64 << (index % 64);
-}
-
-fn pack_bits(bits: &[u8]) -> Vec<u64> {
-    let mut packed = Vec::new();
-    for (index, bit) in bits.iter().enumerate() {
-        if *bit != 0 {
-            set_bit(&mut packed, index);
-        } else if index / 64 >= packed.len() {
-            packed.push(0);
-        }
-    }
-    packed
 }
 
 fn write_i64<W: Write + ?Sized>(writer: &mut W, value: i64) -> std::io::Result<()> {

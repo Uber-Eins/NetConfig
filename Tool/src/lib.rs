@@ -4,6 +4,7 @@ mod config;
 mod dedup;
 mod download;
 mod geosite;
+mod input;
 mod mrs;
 mod output;
 

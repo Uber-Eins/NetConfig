@@ -1,35 +1,18 @@
-use crate::{AppResult, mrs};
+use crate::{AppResult, config::Config, mrs};
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub(crate) fn export_results(
-    temp_dir: &Path,
-    output_dir: &Path,
-    mem_optimised_categories: &BTreeSet<String>,
-) -> AppResult<()> {
+pub(crate) fn export_results(config: &Config, output_dir: &Path) -> AppResult<()> {
     println!("\n===== 暂存输出文件 =====");
     fs::create_dir_all(output_dir)
         .map_err(|error| format!("创建输出目录失败 {:?}: {}", output_dir, error))?;
 
     let staging_dir = create_work_dir(output_dir, "staging")?;
     let result = (|| {
-        for source_path in list_rule_files(temp_dir)? {
-            let file_name = source_path
-                .file_name()
-                .ok_or_else(|| format!("规则文件缺少文件名: {:?}", source_path))?;
-            let staged_path = staging_dir.join(file_name);
-            fs::copy(&source_path, &staged_path).map_err(|error| {
-                format!(
-                    "暂存规则文件失败 {:?} -> {:?}: {}",
-                    source_path, staged_path, error
-                )
-            })?;
-        }
-
-        println!("\n===== 生成 Clash 规则集 =====");
-        generate_clash_files(&staging_dir, mem_optimised_categories)?;
+        generate_client_files(&staging_dir, config)?;
 
         println!("\n===== 发布输出文件 =====");
         publish_staged_files(&staging_dir, output_dir)
@@ -38,127 +21,205 @@ pub(crate) fn export_results(
     finish_with_cleanup(result, &staging_dir)
 }
 
-fn list_rule_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
-    let mut paths = Vec::new();
+fn generate_client_files(root: &Path, config: &Config) -> AppResult<()> {
+    for (name, category) in &config.categories {
+        for dir in ["Mihomo", "Surge", "QuantumultX", "Loon"] {
+            fs::create_dir_all(root.join(dir).join(name))
+                .map_err(|e| format!("创建 {dir}/{name} 目录失败: {e}"))?;
+        }
+        let policy = category.quantumult_policy.as_deref().unwrap_or(name).trim();
+        let content = fs::read_to_string(config.temp_dir.join(format!("{name}.list")))
+            .map_err(|e| format!("读取 {name} 失败: {e}"))?;
+        let mut mihomo = String::new();
+        let mut domain_mrs = Vec::new();
+        let mut ip_mrs = Vec::new();
+        let mut domains = String::new();
+        let mut surge = String::new();
+        let mut loon = String::new();
+        let mut quantumult = String::new();
+        let mut skipped = BTreeSet::new();
 
-    for entry in fs::read_dir(dir).map_err(|error| format!("读取目录失败 {:?}: {}", dir, error))?
-    {
-        let entry = entry.map_err(|error| format!("读取目录项失败 {:?}: {}", dir, error))?;
-
-        let path = entry.path();
-        if path
-            .extension()
-            .map(|extension| extension == "list")
-            .unwrap_or(false)
-        {
-            paths.push(path);
+        for line in content.lines() {
+            let Some((kind, rest)) = line.split_once(',') else {
+                skipped.insert("未知行".to_owned());
+                continue;
+            };
+            let upper;
+            let mut kind = kind.trim();
+            if kind.bytes().any(|c| c.is_ascii_lowercase()) {
+                upper = kind.to_ascii_uppercase();
+                kind = &upper;
+            }
+            let value = rest.split(',').next().unwrap_or_default().trim();
+            if mihomo_supported(kind, rest, 0) {
+                match kind {
+                    "DOMAIN" if category.mem_optimise => domain_mrs.push(value.to_owned()),
+                    "DOMAIN-SUFFIX" if category.mem_optimise => {
+                        domain_mrs.push(format!("+.{value}"))
+                    }
+                    "IP-CIDR" | "IP-CIDR6" if category.mem_optimise => {
+                        ip_mrs.push(value.to_owned())
+                    }
+                    _ => writeln!(mihomo, "{kind},{}", rest.trim()).unwrap(),
+                }
+            } else {
+                skipped.insert(format!("Mihomo/{kind}"));
+            }
+            let qx = match kind {
+                "DOMAIN" => Some("host"),
+                "DOMAIN-SUFFIX" => Some("host-suffix"),
+                "DOMAIN-KEYWORD" => Some("host-keyword"),
+                "DOMAIN-WILDCARD" => Some("host-wildcard"),
+                "IP-CIDR" => Some("ip-cidr"),
+                "IP-CIDR6" => Some("ip6-cidr"),
+                "IP-ASN" => Some("ip-asn"),
+                "GEOIP" => Some("geoip"),
+                "USER-AGENT" => Some("user-agent"),
+                _ => None,
+            };
+            if let Some(tag) = qx {
+                writeln!(quantumult, "{tag},{value},{policy}").unwrap();
+            } else {
+                skipped.insert(format!("QuantumultX/{kind}"));
+            }
+            if qx.is_some() || kind == "URL-REGEX" {
+                loon.push_str(line);
+                loon.push('\n');
+            } else {
+                skipped.insert(format!("Loon/{kind}"));
+            }
+            match kind {
+                "DOMAIN" | "DOMAIN-SUFFIX" => {
+                    if kind == "DOMAIN-SUFFIX" {
+                        domains.push('.');
+                    }
+                    domains.push_str(value);
+                    domains.push('\n');
+                }
+                "DOMAIN-KEYWORD" | "DOMAIN-WILDCARD" | "IP-CIDR" | "IP-CIDR6" | "IP-ASN"
+                | "GEOIP" | "USER-AGENT" | "URL-REGEX" | "PROCESS-NAME" | "AND" | "OR" | "NOT"
+                | "DEST-PORT" | "SRC-IP" | "PROTOCOL" => {
+                    surge.push_str(line);
+                    surge.push('\n');
+                }
+                _ => {
+                    skipped.insert(format!("Surge/{kind}"));
+                }
+            }
+        }
+        if !skipped.is_empty() {
+            eprintln!("[{name}] 以下类型仅在不支持的平台跳过: {skipped:?}");
+        }
+        let dir = root.join("Mihomo").join(name);
+        let yaml = dir.join(format!("{name}.yaml"));
+        if !domain_mrs.is_empty() {
+            mrs::write_domain_rules(&domain_mrs, &dir.join(format!("{name}-domain.mrs")))?;
+        }
+        if !ip_mrs.is_empty() {
+            mrs::write_ipcidr_rules(&ip_mrs, &dir.join(format!("{name}-ipcidr.mrs")))?;
+        }
+        let (output, _) = build_yaml_payload(&mihomo);
+        fs::write(&yaml, output).map_err(|e| format!("写入 {} 失败: {e}", yaml.display()))?;
+        for (dir, suffix, body) in [
+            ("QuantumultX", "", quantumult),
+            ("Surge", "_Domain", domains),
+            ("Surge", "", surge),
+            ("Loon", "", loon),
+        ] {
+            let path = root
+                .join(dir)
+                .join(name)
+                .join(format!("{name}{suffix}.list"));
+            if path.exists() {
+                return Err(format!("输出文件名冲突: {}", path.display()));
+            }
+            fs::write(&path, body).map_err(|e| format!("写入 {} 失败: {e}", path.display()))?;
         }
     }
-
-    paths.sort_unstable();
-    Ok(paths)
-}
-
-fn generate_clash_files(
-    output_dir: &Path,
-    mem_optimised_categories: &BTreeSet<String>,
-) -> AppResult<()> {
-    let clash_dir = output_dir.join("Clash");
-    fs::create_dir_all(&clash_dir)
-        .map_err(|error| format!("创建 Clash 输出目录失败 {:?}: {}", clash_dir, error))?;
-
-    for list_path in list_rule_files(output_dir)? {
-        let stem = list_path
-            .file_stem()
-            .ok_or_else(|| format!("规则文件缺少文件名: {:?}", list_path))?;
-        let category = stem.to_string_lossy();
-
-        let yaml_path = clash_dir.join(format!("{category}.yaml"));
-        if mem_optimised_categories.contains(category.as_ref()) {
-            let domain_mrs_path = clash_dir.join(format!("{category}-domain.mrs"));
-            let ipcidr_mrs_path = clash_dir.join(format!("{category}-ipcidr.mrs"));
-            let legacy_mrs_path = clash_dir.join(format!("{category}.mrs"));
-            write_mem_optimised_clash_files(
-                &list_path,
-                &yaml_path,
-                &domain_mrs_path,
-                &ipcidr_mrs_path,
-            )?;
-            remove_generated_file_if_exists(&legacy_mrs_path)?;
-        } else {
-            write_clash_yaml(&list_path, &yaml_path)?;
-        }
-    }
-
     Ok(())
 }
 
-fn write_clash_yaml(list_path: &Path, yaml_path: &Path) -> AppResult<()> {
-    let content = fs::read_to_string(list_path)
-        .map_err(|error| format!("读取规则文件失败 {:?}: {}", list_path, error))?;
-
-    let (output, rule_count) = build_yaml_payload(&content);
-
-    fs::write(yaml_path, output)
-        .map_err(|error| format!("写入 YAML 失败 {:?}: {}", yaml_path, error))?;
-
-    println!("已生成: {} ({} 条规则)", yaml_path.display(), rule_count);
-
-    Ok(())
-}
-
-fn write_mem_optimised_clash_files(
-    list_path: &Path,
-    yaml_path: &Path,
-    domain_mrs_path: &Path,
-    ipcidr_mrs_path: &Path,
-) -> AppResult<()> {
-    let content = fs::read_to_string(list_path)
-        .map_err(|error| format!("读取规则文件失败 {:?}: {}", list_path, error))?;
-    let split = split_mem_optimised_rules(&content);
-
-    if split.domain_rules.is_empty() {
-        remove_generated_file_if_exists(domain_mrs_path)?;
-    } else {
-        mrs::write_domain_rules(&split.domain_rules, domain_mrs_path)?;
-        println!(
-            "已生成: {} ({} 条域名规则)",
-            domain_mrs_path.display(),
-            split.domain_rules.len()
-        );
+// Mihomo classical provider 不接受 MATCH、RULE-SET 或 SUB-RULE。
+fn mihomo_supported(kind: &str, rest: &str, depth: usize) -> bool {
+    if rest.trim().is_empty() || depth > 32 {
+        return false;
     }
-
-    if split.ipcidr_rules.is_empty() {
-        remove_generated_file_if_exists(ipcidr_mrs_path)?;
-    } else {
-        mrs::write_ipcidr_rules(&split.ipcidr_rules, ipcidr_mrs_path)?;
-        println!(
-            "已生成: {} ({} 条 IP-CIDR 规则)",
-            ipcidr_mrs_path.display(),
-            split.ipcidr_rules.len()
-        );
-    }
-
-    let (output, rule_count) = build_yaml_from_rules(&split.classical_rules);
-    fs::write(yaml_path, output)
-        .map_err(|error| format!("写入 YAML 失败 {:?}: {}", yaml_path, error))?;
-    println!(
-        "已生成: {} ({} 条其余规则)",
-        yaml_path.display(),
-        rule_count
-    );
-
-    Ok(())
-}
-
-fn remove_generated_file_if_exists(path: &Path) -> AppResult<()> {
-    match fs::remove_file(path) {
-        Ok(()) => {
-            println!("已移除过期输出: {}", path.display());
-            Ok(())
+    match kind {
+        "DOMAIN"
+        | "DOMAIN-SUFFIX"
+        | "DOMAIN-KEYWORD"
+        | "DOMAIN-REGEX"
+        | "DOMAIN-WILDCARD"
+        | "GEOSITE"
+        | "GEOIP"
+        | "SRC-GEOIP"
+        | "IP-ASN"
+        | "SRC-IP-ASN"
+        | "IP-CIDR"
+        | "IP-CIDR6"
+        | "SRC-IP-CIDR"
+        | "IP-SUFFIX"
+        | "SRC-IP-SUFFIX"
+        | "SRC-PORT"
+        | "DST-PORT"
+        | "IN-PORT"
+        | "DSCP"
+        | "PROCESS-NAME"
+        | "PROCESS-PATH"
+        | "PROCESS-NAME-REGEX"
+        | "PROCESS-PATH-REGEX"
+        | "PROCESS-NAME-WILDCARD"
+        | "PROCESS-PATH-WILDCARD"
+        | "NETWORK"
+        | "UID"
+        | "IN-TYPE"
+        | "IN-USER"
+        | "IN-NAME"
+        | "REMATCH-NAME" => true,
+        "AND" | "OR" | "NOT" => {
+            // 仅拆最外层条件。任一子规则不兼容时丢弃整个表达式。
+            let Some(group) = rest
+                .trim()
+                .strip_prefix('(')
+                .and_then(|s| s.strip_suffix(')'))
+            else {
+                return false;
+            };
+            let mut level = 0usize;
+            let mut start = 0;
+            let mut count = 0;
+            let mut escaped = false;
+            for (i, ch) in group.char_indices().chain([(group.len(), ',')]) {
+                if escaped {
+                    escaped = false;
+                    continue;
+                }
+                match ch {
+                    '\\' => escaped = true,
+                    '(' => level += 1,
+                    ')' if level == 0 => return false,
+                    ')' => level -= 1,
+                    ',' if level == 0 => {
+                        let Some((tag, value)) = group[start..i]
+                            .trim()
+                            .strip_prefix('(')
+                            .and_then(|s| s.strip_suffix(')'))
+                            .and_then(|s| s.split_once(','))
+                        else {
+                            return false;
+                        };
+                        if !mihomo_supported(tag.trim(), value, depth + 1) {
+                            return false;
+                        }
+                        count += 1;
+                        start = i + 1;
+                    }
+                    _ => {}
+                }
+            }
+            start == group.len() + 1 && count > 0 && (kind != "NOT" || count == 1)
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("删除旧输出失败 {:?}: {}", path, error)),
+        _ => false,
     }
 }
 
@@ -409,48 +470,6 @@ fn with_rollback_error(error: String, rollback: AppResult<()>) -> String {
     }
 }
 
-struct SplitRules {
-    domain_rules: Vec<String>,
-    ipcidr_rules: Vec<String>,
-    classical_rules: Vec<String>,
-}
-
-fn split_mem_optimised_rules(content: &str) -> SplitRules {
-    let mut domain_rules = Vec::new();
-    let mut ipcidr_rules = Vec::new();
-    let mut classical_rules = Vec::new();
-
-    for line in content.lines().map(str::trim) {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-
-        let Some((rule_type, rest)) = line.split_once(',') else {
-            classical_rules.push(line.to_string());
-            continue;
-        };
-        let value = rest.split(',').next().unwrap_or_default().trim();
-
-        if rule_type.trim().eq_ignore_ascii_case("DOMAIN") {
-            domain_rules.push(value.to_string());
-        } else if rule_type.trim().eq_ignore_ascii_case("DOMAIN-SUFFIX") {
-            domain_rules.push(format!("+.{value}"));
-        } else if rule_type.trim().eq_ignore_ascii_case("IP-CIDR")
-            || rule_type.trim().eq_ignore_ascii_case("IP-CIDR6")
-        {
-            ipcidr_rules.push(value.to_string());
-        } else {
-            classical_rules.push(line.to_string());
-        }
-    }
-
-    SplitRules {
-        domain_rules,
-        ipcidr_rules,
-        classical_rules,
-    }
-}
-
 fn build_yaml_payload(content: &str) -> (String, usize) {
     let payload: Vec<&str> = content
         .lines()
@@ -462,6 +481,9 @@ fn build_yaml_payload(content: &str) -> (String, usize) {
 }
 
 fn build_yaml_from_rules<T: AsRef<str>>(payload: &[T]) -> (String, usize) {
+    if payload.is_empty() {
+        return ("payload: []\n".to_owned(), 0);
+    }
     let mut output = String::with_capacity(payload.len() * 40 + 16);
     output.push_str("payload:\n");
     for rule in payload {

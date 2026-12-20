@@ -1,5 +1,6 @@
-use crate::AppResult;
-use serde::Deserialize;
+use crate::input::Source;
+use crate::{AppResult, geosite};
+use serde::{Deserialize, Deserializer, de};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
@@ -18,11 +19,32 @@ pub(crate) struct Config {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Category {
     #[serde(default)]
-    pub(crate) urls: Vec<String>,
-    pub(crate) geosite: Option<String>,
+    pub(crate) urls: Vec<Source>,
+    pub(crate) quantumult_policy: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_geosite")]
+    pub(crate) geosite: Vec<String>,
     pub(crate) geosite_db: Option<String>,
     #[serde(default)]
     pub(crate) mem_optimise: bool,
+}
+
+fn deserialize_geosite<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Selectors {
+        One(String),
+        Many(Vec<String>),
+    }
+
+    match Selectors::deserialize(deserializer)? {
+        Selectors::One(selector) => Ok(vec![selector]),
+        Selectors::Many(selectors) if selectors.is_empty() => {
+            Err(de::Error::custom("geosite 数组不能为空"))
+        }
+        Selectors::Many(selectors) => Ok(selectors),
+    }
 }
 
 impl Config {
@@ -40,14 +62,6 @@ impl Config {
 
     pub(crate) fn concurrent_downloads(&self) -> usize {
         self.concurrent_downloads.unwrap_or(10)
-    }
-
-    pub(crate) fn mem_optimised_categories(&self) -> BTreeSet<String> {
-        self.categories
-            .iter()
-            .filter(|(_, category)| category.mem_optimise)
-            .map(|(name, _)| name.clone())
-            .collect()
     }
 
     fn validate(&self) -> AppResult<()> {
@@ -100,29 +114,37 @@ impl Config {
                 ));
             }
 
-            if category.urls.is_empty() && category.geosite.is_none() {
+            if category.urls.is_empty() && category.geosite.is_empty() {
                 return Err(format!(
                     "分类 {} 至少需要配置 urls 或 geosite 其中之一",
                     name
                 ));
             }
 
-            if category.geosite.is_some() && category.geosite_db.is_none() {
+            if !category.geosite.is_empty() && category.geosite_db.is_none() {
                 return Err(format!(
                     "分类 {} 配置了 geosite 时必须同时配置 geosite_db",
                     name
                 ));
             }
 
-            if category.geosite.is_none() && category.geosite_db.is_some() {
+            if category.geosite.is_empty() && category.geosite_db.is_some() {
                 return Err(format!(
                     "分类 {} 配置了 geosite_db，但没有对应的 geosite",
                     name
                 ));
             }
 
+            geosite::validate_selectors(&category.geosite)
+                .map_err(|error| format!("分类 {}: {}", name, error))?;
+
+            let policy = category.quantumult_policy.as_deref().unwrap_or(name);
+            if policy.trim().is_empty() || policy.contains([',', '\r', '\n']) {
+                return Err(format!("分类 {name} 的 Quantumult X 策略名无效"));
+            }
             let mut unique_urls = BTreeSet::new();
-            for url in &category.urls {
+            for source in &category.urls {
+                let (url, _) = source.parts();
                 if url.trim().is_empty() {
                     return Err(format!("分类 {} 包含空 URL", name));
                 }
@@ -224,21 +246,65 @@ geosite_db = "https://example.com/geosite.dat"
         .unwrap();
 
         assert!(config.categories["CN"].urls.is_empty());
-        assert_eq!(config.categories["CN"].geosite.as_deref(), Some("CN"));
+        assert_eq!(config.categories["CN"].geosite, ["CN"]);
+    }
+
+    #[test]
+    fn config_accepts_multiple_geosite_selectors() {
+        let config = Config::load_from_str(
+            r#"
+temp_dir = "/tmp/rules"
+
+[categories.REJECT]
+geosite = ["category-ads-all", "category-ads-and-telemetry@telemetry"]
+geosite_db = "https://example.com/geosite.dat"
+"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            config.categories["REJECT"].geosite,
+            ["category-ads-all", "category-ads-and-telemetry@telemetry"]
+        );
+    }
+
+    #[test]
+    fn config_rejects_invalid_geosite_arrays() {
+        for (value, expected) in [
+            ("[]", "数组不能为空"),
+            (r#"["CN", " "]"#, "geosite 不能为空"),
+            (r#"["steam@ "]"#, "属性选择器无效"),
+            (r#"["steam@cn", " STEAM @ CN "]"#, "重复"),
+        ] {
+            let error = Config::load_from_str(&format!(
+                r#"
+temp_dir = "/tmp/rules"
+
+[categories.Test]
+geosite = {value}
+geosite_db = "https://example.com/geosite.dat"
+"#,
+            ))
+            .unwrap_err();
+
+            assert!(error.contains(expected), "{value}: {error}");
+        }
     }
 
     #[test]
     fn config_rejects_geosite_without_database() {
-        let error = Config::load_from_str(
-            r#"
+        for value in [r#""CN""#, r#"["CN", "steam@cn"]"#] {
+            let error = Config::load_from_str(&format!(
+                r#"
 temp_dir = "/tmp/rules"
 
 [categories.CN]
-geosite = "CN"
+geosite = {value}
 "#,
-        )
-        .unwrap_err();
+            ))
+            .unwrap_err();
 
-        assert!(error.contains("geosite_db"));
+            assert!(error.contains("geosite_db"));
+        }
     }
 }
