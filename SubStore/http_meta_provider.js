@@ -1,39 +1,54 @@
 /**
- * Sub-Store Node.js: request the egress IP, then resolve the AS organization via MMDB.
- * api: https://api.ip.sb/ip (plain IP or JSON with an ip field); method: get.
- * mmdb_country/mmdb_asn: local MMDB paths; node_info: keep _provider.
- * Never uses proxy.server as the egress IP or marks/removes a node as failed.
+ * Sub-Store Node.js: one Cloudflare Trace request for availability, latency and egress IP.
+ * api: trace, plain IP or JSON with an ip field. MMDB errors do not fail the probe.
+ * node_info: keep _provider, _check_failed and _latency.
  * See README.md for shared HTTP META arguments.
  */
 async function operator(proxies = [], targetPlatform, context) {
-    const api = $arguments.api || 'https://api.ip.sb/ip'
+    const api = $arguments.api || 'https://www.cloudflare.com/cdn-cgi/trace'
     const method = String($arguments.method || 'get').toLowerCase()
     const country = $arguments.mmdb_country || '/opt/app/data/GeoLite2-Country.mmdb'
     const asn = $arguments.mmdb_asn || '/opt/app/data/GeoLite2-ASN.mmdb'
     const keepInfo = toBoolean($arguments.node_info)
+    const removeFailed = toBoolean($arguments.remove_failed)
+    const removeIncompatible = toBoolean($arguments.remove_incompatible)
     let mmdb
     proxies.forEach(proxy => {
         proxy._originalName = proxy._originalName || proxy.name
         proxy._originalServer = proxy._originalServer || proxy.server
         delete proxy._provider
+        delete proxy._check_failed
+        delete proxy._latency
     })
-    await runChecks(proxies, ['provider', api, method, country, asn], async port => {
+    await runChecks(proxies, ['egress', api, method], async port => {
+        const startedAt = Date.now()
         const res = await http({
             url: api, method,
             proxy: `http://${$arguments.http_meta_host ?? '127.0.0.1'}:${port}`,
             headers: { 'User-Agent': 'Sub-Store-Node-Info' },
         })
-        let body = res.body
-        if (typeof body === 'string') {
-            try { body = JSON.parse(body) } catch (_) { /* Plain-IP APIs are supported. */ }
-        }
-        const ip = String(typeof body === 'object' && body ? body.ip ?? '' : body ?? '').trim()
-        if (!require('net').isIP(ip)) throw new Error('API 未返回有效出口 IP')
-        if (!mmdb) mmdb = new ProxyUtils.MMDB({ country, asn })
-        return { ip, aso: mmdb.ipaso(ip) || '', asn: mmdb.ipasn(ip) || '', countryCode: mmdb.geoip(ip) || '' }
+        const status = Number(res.statusCode ?? res.status)
+        if (status !== 200) throw new Error(`HTTP ${status}`)
+        return { ip: egressIP(res.body), latency: Date.now() - startedAt }
     }, (proxy, result) => {
+        proxy._check_failed = !result.ok
         if (!result.ok) return
-        const info = result.data
+        const { ip, latency } = result.data
+        if (keepInfo) {
+            proxy._latency = latency
+            proxy._provider = { ip }
+        }
+        // Cache the probe, not local database results. A missing MMDB is not a dead node.
+        if (mmdb === null) return
+        let info
+        try {
+            if (!mmdb) mmdb = new ProxyUtils.MMDB({ country, asn })
+            info = { ip, aso: mmdb.ipaso(ip) || '', asn: mmdb.ipasn(ip) || '', countryCode: mmdb.geoip(ip) || '' }
+        } catch (error) {
+            if (!mmdb) mmdb = null
+            $substore.error(`[${proxy.name}] MMDB 查询失败: ${error.message ?? error}`)
+            return
+        }
         if (keepInfo) proxy._provider = info
         const organization = getOrganization(info)
         if (!organization) return
@@ -44,7 +59,22 @@ async function operator(proxies = [], targetPlatform, context) {
         const flag = getFlag(info.countryCode)
         proxy.name = `${tags.length ? `[${tags.join('|')}] ` : ''}${[flag, organization].filter(Boolean).join(' ')}`
     })
-    return finish(proxies)
+    const result = proxies.filter(proxy =>
+        !(removeFailed && proxy._check_failed === true) &&
+        !(removeIncompatible && proxy._incompatible))
+    if (!keepInfo) result.forEach(proxy => { delete proxy._check_failed })
+    return finish(result)
+}
+
+function egressIP(body) {
+    if (typeof body === 'string') {
+        const text = body.trim()
+        if (text.startsWith('{')) body = JSON.parse(text)
+        else body = /^ip=([^\r\n]+)$/m.exec(text)?.[1] ?? text
+    }
+    const ip = String(body?.ip ?? body ?? '').trim()
+    if (!require('net').isIP(ip)) throw new Error('未返回有效出口 IP')
+    return ip
 }
 
 function getOrganization(info) {

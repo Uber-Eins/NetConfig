@@ -2,7 +2,7 @@
  * Sub-Store Node.js: fetch node metadata, independently of availability.
  * api: https://my.ippure.com/v1/info; method: get; node_info: keep metadata.
  * Missing/failed metadata never marks or removes a node as failed.
- * See README.md for shared HTTP META arguments and the four-script pipeline.
+ * See README.md for shared HTTP META arguments and the recommended script order.
  */
 async function operator(proxies = [], targetPlatform, context) {
     const api = $arguments.api || 'https://my.ippure.com/v1/info'
