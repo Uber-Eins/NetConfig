@@ -1,5 +1,5 @@
 use crate::{AppResult, config::Config, mrs};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ pub(crate) fn export_results(config: &Config, output_dir: &Path) -> AppResult<()
 
 fn generate_client_files(root: &Path, config: &Config) -> AppResult<()> {
     for (name, category) in &config.categories {
-        for dir in ["Mihomo", "Surge", "QuantumultX", "Loon"] {
+        for dir in ["Mihomo", "Surge", "QuantumultX", "Loon", "Egern"] {
             fs::create_dir_all(root.join(dir).join(name))
                 .map_err(|e| format!("创建 {dir}/{name} 目录失败: {e}"))?;
         }
@@ -35,6 +35,7 @@ fn generate_client_files(root: &Path, config: &Config) -> AppResult<()> {
         let mut ip_mrs = Vec::new();
         let mut domains = String::new();
         let mut surge = String::new();
+        let mut egern = EgernRules::default();
         let mut loon = String::new();
         let mut quantumult = String::new();
         let mut skipped = BTreeSet::new();
@@ -51,6 +52,9 @@ fn generate_client_files(root: &Path, config: &Config) -> AppResult<()> {
                 kind = &upper;
             }
             let value = rest.split(',').next().unwrap_or_default().trim();
+            if !egern.add(kind, rest, value) {
+                skipped.insert(format!("Egern/{kind}"));
+            }
             if mihomo_supported(kind, rest, 0) {
                 match kind {
                     "DOMAIN" if category.mem_optimise => domain_mrs.push(value.to_owned()),
@@ -120,6 +124,10 @@ fn generate_client_files(root: &Path, config: &Config) -> AppResult<()> {
         }
         let (output, _) = build_yaml_payload(&mihomo);
         fs::write(&yaml, output).map_err(|e| format!("写入 {} 失败: {e}", yaml.display()))?;
+        let path = root.join("Egern").join(name).join(format!("{name}.yaml"));
+        let output = serde_yaml_ng::to_string(&egern)
+            .map_err(|e| format!("序列化 Egern/{name} 失败: {e}"))?;
+        fs::write(&path, output).map_err(|e| format!("写入 {} 失败: {e}", path.display()))?;
         for (dir, suffix, body) in [
             ("QuantumultX", "", quantumult),
             ("Surge", "_Domain", domains),
@@ -137,6 +145,59 @@ fn generate_client_files(root: &Path, config: &Config) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+#[derive(Default, serde::Serialize)]
+struct EgernRules<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    no_resolve: Option<bool>,
+    #[serde(flatten)]
+    sets: BTreeMap<&'static str, Vec<&'a str>>,
+}
+
+impl<'a> EgernRules<'a> {
+    fn add(&mut self, kind: &str, rest: &'a str, value: &'a str) -> bool {
+        let (key, value) = match kind {
+            "DOMAIN" => ("domain_set", value),
+            "DOMAIN-SUFFIX" => ("domain_suffix_set", value),
+            "DOMAIN-KEYWORD" => ("domain_keyword_set", value),
+            "DOMAIN-WILDCARD" => ("domain_wildcard_set", value),
+            "DOMAIN-REGEX" => ("domain_regex_set", rest.trim()),
+            "URL-REGEX" => ("url_regex_set", rest.trim()),
+            "USER-AGENT" => ("user_agent_set", rest.trim()),
+            "DEST-PORT" | "DST-PORT" => ("dest_port_set", rest.trim()),
+            "SSID" => ("ssid_set", rest.trim()),
+            "BSSID" => ("bssid_set", rest.trim()),
+            "CELLULAR" => ("cellular_set", value),
+            "PROTOCOL" | "NETWORK" => {
+                let protocol = ["tcp", "udp", "http", "https", "quic", "stun"]
+                    .into_iter()
+                    .find(|p| value.eq_ignore_ascii_case(p));
+                let Some(protocol) = protocol else {
+                    return false;
+                };
+                ("protocol_set", protocol)
+            }
+            "IP-CIDR" => ("ip_cidr_set", value),
+            "IP-CIDR6" => ("ip_cidr6_set", value),
+            "IP-ASN" => ("asn_set", value),
+            "GEOIP" => ("geoip_set", value),
+            _ => return false,
+        };
+        if value.is_empty() {
+            return false;
+        }
+        // Egern 只有集合级开关，不能禁止其他 IP 规则所需的解析。
+        if matches!(kind, "IP-CIDR" | "IP-CIDR6" | "IP-ASN" | "GEOIP") {
+            let skip = rest
+                .split(',')
+                .skip(1)
+                .any(|s| s.trim().eq_ignore_ascii_case("no-resolve"));
+            *self.no_resolve.get_or_insert(true) &= skip;
+        }
+        self.sets.entry(key).or_default().push(value);
+        true
+    }
 }
 
 // Mihomo classical provider 不接受 MATCH、RULE-SET 或 SUB-RULE。

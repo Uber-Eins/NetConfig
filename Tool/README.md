@@ -96,6 +96,7 @@ Rules/
 │   └── REJECT.yaml
 ├── QuantumultX/REJECT/REJECT.list
 ├── Loon/REJECT/REJECT.list
+├── Egern/REJECT/REJECT.yaml
 └── Surge/REJECT/
     ├── REJECT_Domain.list
     └── REJECT.list
@@ -104,9 +105,19 @@ Rules/
 - **Mihomo**：YAML 使用 `behavior: classical`。启用 `mem_optimise` 时，域名和 IP 网段分别按需写入 `domain` 和 `ipcidr` 的 MRS，YAML 只保留其余兼容规则。两种模式都排除 `USER-AGENT`、`URL-REGEX` 等不支持的类型，含不兼容条件的逻辑规则整体跳过。
 - **QuantumultX**：带策略的分流规则，IPv6 使用 `ip6-cidr`，不附加 `no-resolve`。
 - **Loon**：不带策略的订阅规则，支持域名、关键词、通配符、IP、ASN、GEOIP、USER-AGENT 和 URL-REGEX。
+- **Egern**：每个分类输出一份 [YAML 规则集合](https://egernapp.com/zh-CN/docs/configuration/rules/)，域名、IP 等条件按 `*_set` 分组，不受 `mem_optimise` 影响。仅当所有 IP 类规则都带 `no-resolve` 时启用 `no_resolve`。暂不转换 `AND`、`OR`、`NOT`。
 - **Surge**：`<name>_Domain.list` 用作 DOMAIN-SET，`<name>.list` 用作 RULE-SET，两者互补。
 
 完整合并清单只保留在 `temp_dir`。所有平台文件生成成功后才会统一发布。旧的根目录清单和 `Clash/` 文件不会自动删除或更新。
+
+在 Egern 主配置中引用规则集合并指定策略：
+
+```yaml
+rules:
+  - rule_set:
+      match: https://raw.githubusercontent.com/Uber-Eins/NetConfig/main/Rules/Egern/REJECT/REJECT.yaml
+      policy: REJECT
+```
 
 ## 4. 输入格式要求
 
