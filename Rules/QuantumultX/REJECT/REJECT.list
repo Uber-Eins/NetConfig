@@ -35,6 +35,7 @@ host,rt.services.visualstudio.com,REJECT
 host,sentry.dev-my.games,REJECT
 host,sentry.ppy.sh,REJECT
 host,splashqqlive.gtimg.com,REJECT
+host,us-std-00001.s3.dualstack.us-east-1.amazonaws.com,REJECT
 host,yuyin-httpdns.gslb.yy.com,REJECT
 host-suffix,0.myikas.com,REJECT
 host-suffix,0.net.easyjet.com,REJECT
@@ -17237,8 +17238,6 @@ host-suffix,browsecasts.com,REJECT
 host-suffix,browsecoherentunrefined.com,REJECT
 host-suffix,browsekeeper.com,REJECT
 host-suffix,browsepantartful.com,REJECT
-host-suffix,browser-intake-datadoghq.com,REJECT
-host-suffix,browser-intake-datadoghq.eu,REJECT
 host-suffix,browser-statistik.de,REJECT
 host-suffix,browser-update.org,REJECT
 host-suffix,browser-updater.yandex.net,REJECT
@@ -26393,9 +26392,6 @@ host-suffix,datacoral.com,REJECT
 host-suffix,datacoral.io,REJECT
 host-suffix,datacygnal.io,REJECT
 host-suffix,datado.me,REJECT
-host-suffix,datadog-service.mvfglobal.com,REJECT
-host-suffix,datadoghq-browser-agent.com,REJECT
-host-suffix,datadoghq.eu,REJECT
 host-suffix,datadome.maisonsdumonde.com,REJECT
 host-suffix,datadsk.com,REJECT
 host-suffix,datafa.st,REJECT
@@ -45157,7 +45153,6 @@ host-suffix,iakksriextiof.online,REJECT
 host-suffix,ialeompoqcypg.site,REJECT
 host-suffix,ialspzngbyzrg.space,REJECT
 host-suffix,ialyfitnisscn.site,REJECT
-host-suffix,iam-rum-intake.datadoghq.com,REJECT
 host-suffix,ianoubcdoavip.website,REJECT
 host-suffix,iaonzioiystot.site,REJECT
 host-suffix,iaoonfojwtujn.online,REJECT
@@ -56534,7 +56529,6 @@ host-suffix,logs.animaapp.com,REJECT
 host-suffix,logs.betterstack.com,REJECT
 host-suffix,logs.chelaile.net.cn,REJECT
 host-suffix,logs.cnfol.com,REJECT
-host-suffix,logs.datadoghq.com,REJECT
 host-suffix,logs.dynamicauth.com,REJECT
 host-suffix,logs.game.qq.com,REJECT
 host-suffix,logs.hotstar.com,REJECT
@@ -114646,6 +114640,7 @@ host-keyword,adsystem,REJECT
 host-keyword,adwords,REJECT
 host-keyword,applovin,REJECT
 host-keyword,appsflyer,REJECT
+host-keyword,datadog,REJECT
 host-keyword,domob,REJECT
 host-keyword,duomeng,REJECT
 host-keyword,dwtrack,REJECT

@@ -35,6 +35,7 @@ rt.services.visualstudio.com
 sentry.dev-my.games
 sentry.ppy.sh
 splashqqlive.gtimg.com
+us-std-00001.s3.dualstack.us-east-1.amazonaws.com
 yuyin-httpdns.gslb.yy.com
 .0.myikas.com
 .0.net.easyjet.com
@@ -17237,8 +17238,6 @@ yuyin-httpdns.gslb.yy.com
 .browsecoherentunrefined.com
 .browsekeeper.com
 .browsepantartful.com
-.browser-intake-datadoghq.com
-.browser-intake-datadoghq.eu
 .browser-statistik.de
 .browser-update.org
 .browser-updater.yandex.net
@@ -26393,9 +26392,6 @@ yuyin-httpdns.gslb.yy.com
 .datacoral.io
 .datacygnal.io
 .datado.me
-.datadog-service.mvfglobal.com
-.datadoghq-browser-agent.com
-.datadoghq.eu
 .datadome.maisonsdumonde.com
 .datadsk.com
 .datafa.st
@@ -45157,7 +45153,6 @@ yuyin-httpdns.gslb.yy.com
 .ialeompoqcypg.site
 .ialspzngbyzrg.space
 .ialyfitnisscn.site
-.iam-rum-intake.datadoghq.com
 .ianoubcdoavip.website
 .iaonzioiystot.site
 .iaoonfojwtujn.online
@@ -56534,7 +56529,6 @@ yuyin-httpdns.gslb.yy.com
 .logs.betterstack.com
 .logs.chelaile.net.cn
 .logs.cnfol.com
-.logs.datadoghq.com
 .logs.dynamicauth.com
 .logs.game.qq.com
 .logs.hotstar.com

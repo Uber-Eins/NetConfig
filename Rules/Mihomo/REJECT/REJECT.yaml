@@ -10,6 +10,7 @@ payload:
   - 'DOMAIN-KEYWORD,adwords'
   - 'DOMAIN-KEYWORD,applovin'
   - 'DOMAIN-KEYWORD,appsflyer'
+  - 'DOMAIN-KEYWORD,datadog'
   - 'DOMAIN-KEYWORD,domob'
   - 'DOMAIN-KEYWORD,duomeng'
   - 'DOMAIN-KEYWORD,dwtrack'

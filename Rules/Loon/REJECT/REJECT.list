@@ -35,6 +35,7 @@ DOMAIN,rt.services.visualstudio.com
 DOMAIN,sentry.dev-my.games
 DOMAIN,sentry.ppy.sh
 DOMAIN,splashqqlive.gtimg.com
+DOMAIN,us-std-00001.s3.dualstack.us-east-1.amazonaws.com
 DOMAIN,yuyin-httpdns.gslb.yy.com
 DOMAIN-SUFFIX,0.myikas.com
 DOMAIN-SUFFIX,0.net.easyjet.com
@@ -17237,8 +17238,6 @@ DOMAIN-SUFFIX,browsecasts.com
 DOMAIN-SUFFIX,browsecoherentunrefined.com
 DOMAIN-SUFFIX,browsekeeper.com
 DOMAIN-SUFFIX,browsepantartful.com
-DOMAIN-SUFFIX,browser-intake-datadoghq.com
-DOMAIN-SUFFIX,browser-intake-datadoghq.eu
 DOMAIN-SUFFIX,browser-statistik.de
 DOMAIN-SUFFIX,browser-update.org
 DOMAIN-SUFFIX,browser-updater.yandex.net
@@ -26393,9 +26392,6 @@ DOMAIN-SUFFIX,datacoral.com
 DOMAIN-SUFFIX,datacoral.io
 DOMAIN-SUFFIX,datacygnal.io
 DOMAIN-SUFFIX,datado.me
-DOMAIN-SUFFIX,datadog-service.mvfglobal.com
-DOMAIN-SUFFIX,datadoghq-browser-agent.com
-DOMAIN-SUFFIX,datadoghq.eu
 DOMAIN-SUFFIX,datadome.maisonsdumonde.com
 DOMAIN-SUFFIX,datadsk.com
 DOMAIN-SUFFIX,datafa.st
@@ -45157,7 +45153,6 @@ DOMAIN-SUFFIX,iakksriextiof.online
 DOMAIN-SUFFIX,ialeompoqcypg.site
 DOMAIN-SUFFIX,ialspzngbyzrg.space
 DOMAIN-SUFFIX,ialyfitnisscn.site
-DOMAIN-SUFFIX,iam-rum-intake.datadoghq.com
 DOMAIN-SUFFIX,ianoubcdoavip.website
 DOMAIN-SUFFIX,iaonzioiystot.site
 DOMAIN-SUFFIX,iaoonfojwtujn.online
@@ -56534,7 +56529,6 @@ DOMAIN-SUFFIX,logs.animaapp.com
 DOMAIN-SUFFIX,logs.betterstack.com
 DOMAIN-SUFFIX,logs.chelaile.net.cn
 DOMAIN-SUFFIX,logs.cnfol.com
-DOMAIN-SUFFIX,logs.datadoghq.com
 DOMAIN-SUFFIX,logs.dynamicauth.com
 DOMAIN-SUFFIX,logs.game.qq.com
 DOMAIN-SUFFIX,logs.hotstar.com
@@ -114646,6 +114640,7 @@ DOMAIN-KEYWORD,adsystem
 DOMAIN-KEYWORD,adwords
 DOMAIN-KEYWORD,applovin
 DOMAIN-KEYWORD,appsflyer
+DOMAIN-KEYWORD,datadog
 DOMAIN-KEYWORD,domob
 DOMAIN-KEYWORD,duomeng
 DOMAIN-KEYWORD,dwtrack
