@@ -58,5 +58,5 @@ urls = [
     "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Download.list",
     "https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/Download.list",
     "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Download.list",
-    "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Providers/Ruleset/Download.yaml",
+    { url = "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Providers/Ruleset/Download.yaml", format = "clash-classical" },
 ]
