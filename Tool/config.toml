@@ -42,7 +42,7 @@ urls = [
 
 [categories.CN]
 mem_optimise = true
-geosite = "CN"
+geosite = ["CN", "steam@cn", "microsoft@cn", "apple@cn"]
 geosite_db = "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
 urls = [
     "https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/direct.txt",
@@ -51,7 +51,7 @@ urls = [
 
 [categories.Downloads]
 mem_optimise = true
-geosite = ["category-game-platforms-download", "category-netdisk-!cn.mrs"]
+geosite = ["category-game-platforms-download", "category-netdisk-!cn"]
 geosite_db = "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
 urls = [
     "https://raw.githubusercontent.com/NobyDa/Script/master/Surge/Download.list",
