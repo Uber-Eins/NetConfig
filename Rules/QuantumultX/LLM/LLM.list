@@ -57,6 +57,7 @@ host,production-copilot-host-westus.webpubsub.azure.com,LLM
 host,production-openaicom-storage.azureedge.net,LLM
 host,robinfrontend-pa.googleapis.com,LLM
 host,servd-anthropic-website.b-cdn.net,LLM
+host,stitch.googleapis.com,LLM
 host,webchannel-alkalimakersuite-pa.clients.google.com,LLM
 host,webchannel-alkalimakersuite-pa.clients6.google.com,LLM
 host-suffix,agentclientprotocol.com,LLM
@@ -237,6 +238,7 @@ host-suffix,sider.ai,LLM
 host-suffix,smoot.apple.com,LLM
 host-suffix,sora.com,LLM
 host-suffix,spicywriter.com,LLM
+host-suffix,stitch.google.com,LLM
 host-suffix,stitch.withgoogle.com,LLM
 host-suffix,suno.ai,LLM
 host-suffix,suno.com,LLM
