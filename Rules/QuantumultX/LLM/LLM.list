@@ -155,6 +155,7 @@ host-suffix,gemini.gstatic.com,LLM
 host-suffix,gemma.ai,LLM
 host-suffix,generativeai.google,LLM
 host-suffix,githubcopilot.com,LLM
+host-suffix,google.ai,LLM
 host-suffix,grazie.ai,LLM
 host-suffix,grazie.aws.intellij.net,LLM
 host-suffix,grok.com,LLM

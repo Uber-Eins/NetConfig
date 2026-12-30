@@ -31,7 +31,6 @@ domain_set:
 - 180.76.76.200
 - adsmind.tc.qq.com
 - copilot-telemetry-service.githubusercontent.com
-- dc.applicationinsights.azure.com
 - dc.services.visualstudio.com
 - dns.weixin.qq.com
 - dnspod.meituan.httpdns.qcloud.com
@@ -56,7 +55,6 @@ domain_set:
 - httpsdns.baidu.com
 - incoming-telemetry.thunderbird.net
 - incoming.telemetry.mozilla.org
-- live.applicationinsights.azure.com
 - lofter.httpdns.c.163.com
 - music.httpdns.c.163.com
 - pgdt.gtimg.com
@@ -7287,6 +7285,7 @@ domain_suffix_set:
 - ads-api.duolingo.com
 - ads-api.production.nebula-drupal.stuff.co.nz
 - ads-api.stuff.co.nz
+- ads-api.tiktok.com
 - ads-api.twitter.com
 - ads-api.videy.co
 - ads-bitcoin.com
@@ -7313,6 +7312,7 @@ domain_suffix_set:
 - ads-sdk-api.ranfenghd.com
 - ads-sdk-cn.upltv.com
 - ads-sdk.upltv.com
+- ads-sg.tiktok.com
 - ads-shopping.shouqianba.com
 - ads-static.conde.digital
 - ads-static.xhscdn.com
@@ -7395,6 +7395,7 @@ domain_suffix_set:
 - ads.sportradar.com
 - ads.talksport.com
 - ads.tikpage.com
+- ads.tiktok.com
 - ads.travelaudience.com
 - ads.tripod.lycos.co.uk
 - ads.tripod.lycos.de
@@ -11991,6 +11992,7 @@ domain_suffix_set:
 - application.ricoh.ie
 - application.taleo.com
 - applicationassistantpal.com
+- applicationinsights.azure.com
 - applicationinsights.io
 - applicationinsights.net
 - applicationsighgolden.com
@@ -47568,7 +47570,6 @@ domain_suffix_set:
 - in-mktg.vodafone.com
 - in-page-push.com
 - in-page-push.net
-- in.applicationinsights.azure.com
 - in.brilliant.org
 - in.gyeet.com
 - in.invitd.us

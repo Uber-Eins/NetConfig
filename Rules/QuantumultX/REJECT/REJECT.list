@@ -1,7 +1,6 @@
 host,180.76.76.200,REJECT
 host,adsmind.tc.qq.com,REJECT
 host,copilot-telemetry-service.githubusercontent.com,REJECT
-host,dc.applicationinsights.azure.com,REJECT
 host,dc.services.visualstudio.com,REJECT
 host,dns.weixin.qq.com,REJECT
 host,dnspod.meituan.httpdns.qcloud.com,REJECT
@@ -26,7 +25,6 @@ host,httpdnsvip.meituan.com,REJECT
 host,httpsdns.baidu.com,REJECT
 host,incoming-telemetry.thunderbird.net,REJECT
 host,incoming.telemetry.mozilla.org,REJECT
-host,live.applicationinsights.azure.com,REJECT
 host,lofter.httpdns.c.163.com,REJECT
 host,music.httpdns.c.163.com,REJECT
 host,pgdt.gtimg.com,REJECT
@@ -7256,6 +7254,7 @@ host-suffix,ads-api-t.my7v.com,REJECT
 host-suffix,ads-api.duolingo.com,REJECT
 host-suffix,ads-api.production.nebula-drupal.stuff.co.nz,REJECT
 host-suffix,ads-api.stuff.co.nz,REJECT
+host-suffix,ads-api.tiktok.com,REJECT
 host-suffix,ads-api.twitter.com,REJECT
 host-suffix,ads-api.videy.co,REJECT
 host-suffix,ads-bitcoin.com,REJECT
@@ -7282,6 +7281,7 @@ host-suffix,ads-pixiv.net,REJECT
 host-suffix,ads-sdk-api.ranfenghd.com,REJECT
 host-suffix,ads-sdk-cn.upltv.com,REJECT
 host-suffix,ads-sdk.upltv.com,REJECT
+host-suffix,ads-sg.tiktok.com,REJECT
 host-suffix,ads-shopping.shouqianba.com,REJECT
 host-suffix,ads-static.conde.digital,REJECT
 host-suffix,ads-static.xhscdn.com,REJECT
@@ -7364,6 +7364,7 @@ host-suffix,ads.sohu.com,REJECT
 host-suffix,ads.sportradar.com,REJECT
 host-suffix,ads.talksport.com,REJECT
 host-suffix,ads.tikpage.com,REJECT
+host-suffix,ads.tiktok.com,REJECT
 host-suffix,ads.travelaudience.com,REJECT
 host-suffix,ads.tripod.lycos.co.uk,REJECT
 host-suffix,ads.tripod.lycos.de,REJECT
@@ -11960,6 +11961,7 @@ host-suffix,application.ricoh.de,REJECT
 host-suffix,application.ricoh.ie,REJECT
 host-suffix,application.taleo.com,REJECT
 host-suffix,applicationassistantpal.com,REJECT
+host-suffix,applicationinsights.azure.com,REJECT
 host-suffix,applicationinsights.io,REJECT
 host-suffix,applicationinsights.net,REJECT
 host-suffix,applicationsighgolden.com,REJECT
@@ -47537,7 +47539,6 @@ host-suffix,in-go.experian.com,REJECT
 host-suffix,in-mktg.vodafone.com,REJECT
 host-suffix,in-page-push.com,REJECT
 host-suffix,in-page-push.net,REJECT
-host-suffix,in.applicationinsights.azure.com,REJECT
 host-suffix,in.brilliant.org,REJECT
 host-suffix,in.gyeet.com,REJECT
 host-suffix,in.invitd.us,REJECT

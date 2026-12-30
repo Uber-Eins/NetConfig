@@ -1,7 +1,6 @@
 DOMAIN,180.76.76.200
 DOMAIN,adsmind.tc.qq.com
 DOMAIN,copilot-telemetry-service.githubusercontent.com
-DOMAIN,dc.applicationinsights.azure.com
 DOMAIN,dc.services.visualstudio.com
 DOMAIN,dns.weixin.qq.com
 DOMAIN,dnspod.meituan.httpdns.qcloud.com
@@ -26,7 +25,6 @@ DOMAIN,httpdnsvip.meituan.com
 DOMAIN,httpsdns.baidu.com
 DOMAIN,incoming-telemetry.thunderbird.net
 DOMAIN,incoming.telemetry.mozilla.org
-DOMAIN,live.applicationinsights.azure.com
 DOMAIN,lofter.httpdns.c.163.com
 DOMAIN,music.httpdns.c.163.com
 DOMAIN,pgdt.gtimg.com
@@ -7256,6 +7254,7 @@ DOMAIN-SUFFIX,ads-api-t.my7v.com
 DOMAIN-SUFFIX,ads-api.duolingo.com
 DOMAIN-SUFFIX,ads-api.production.nebula-drupal.stuff.co.nz
 DOMAIN-SUFFIX,ads-api.stuff.co.nz
+DOMAIN-SUFFIX,ads-api.tiktok.com
 DOMAIN-SUFFIX,ads-api.twitter.com
 DOMAIN-SUFFIX,ads-api.videy.co
 DOMAIN-SUFFIX,ads-bitcoin.com
@@ -7282,6 +7281,7 @@ DOMAIN-SUFFIX,ads-pixiv.net
 DOMAIN-SUFFIX,ads-sdk-api.ranfenghd.com
 DOMAIN-SUFFIX,ads-sdk-cn.upltv.com
 DOMAIN-SUFFIX,ads-sdk.upltv.com
+DOMAIN-SUFFIX,ads-sg.tiktok.com
 DOMAIN-SUFFIX,ads-shopping.shouqianba.com
 DOMAIN-SUFFIX,ads-static.conde.digital
 DOMAIN-SUFFIX,ads-static.xhscdn.com
@@ -7364,6 +7364,7 @@ DOMAIN-SUFFIX,ads.sohu.com
 DOMAIN-SUFFIX,ads.sportradar.com
 DOMAIN-SUFFIX,ads.talksport.com
 DOMAIN-SUFFIX,ads.tikpage.com
+DOMAIN-SUFFIX,ads.tiktok.com
 DOMAIN-SUFFIX,ads.travelaudience.com
 DOMAIN-SUFFIX,ads.tripod.lycos.co.uk
 DOMAIN-SUFFIX,ads.tripod.lycos.de
@@ -11960,6 +11961,7 @@ DOMAIN-SUFFIX,application.ricoh.de
 DOMAIN-SUFFIX,application.ricoh.ie
 DOMAIN-SUFFIX,application.taleo.com
 DOMAIN-SUFFIX,applicationassistantpal.com
+DOMAIN-SUFFIX,applicationinsights.azure.com
 DOMAIN-SUFFIX,applicationinsights.io
 DOMAIN-SUFFIX,applicationinsights.net
 DOMAIN-SUFFIX,applicationsighgolden.com
@@ -47537,7 +47539,6 @@ DOMAIN-SUFFIX,in-go.experian.com
 DOMAIN-SUFFIX,in-mktg.vodafone.com
 DOMAIN-SUFFIX,in-page-push.com
 DOMAIN-SUFFIX,in-page-push.net
-DOMAIN-SUFFIX,in.applicationinsights.azure.com
 DOMAIN-SUFFIX,in.brilliant.org
 DOMAIN-SUFFIX,in.gyeet.com
 DOMAIN-SUFFIX,in.invitd.us
