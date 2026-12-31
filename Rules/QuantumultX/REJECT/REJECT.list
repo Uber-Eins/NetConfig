@@ -7454,6 +7454,7 @@ host-suffix,adsboosters.xyz,REJECT
 host-suffix,adsbro.com,REJECT
 host-suffix,adsbtrk.com,REJECT
 host-suffix,adsbuddy.net,REJECT
+host-suffix,adsbygoogle.com,REJECT
 host-suffix,adsbyt1.titus.one,REJECT
 host-suffix,adsc.wasu.tv,REJECT
 host-suffix,adscale.de,REJECT
