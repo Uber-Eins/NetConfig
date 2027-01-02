@@ -1,5 +1,7 @@
 DOMAIN,dataflow.biliapi.com
 DOMAIN,us-std-00001.s3.dualstack.us-east-1.amazonaws.com
+DOMAIN,s-cdn.anthropic.com
+DOMAIN,hexagon-cdn.com
 DOMAIN-SUFFIX,zhenidc.cn
 DOMAIN-SUFFIX,yirujs.com
 DOMAIN-SUFFIX,openspeech.cn
