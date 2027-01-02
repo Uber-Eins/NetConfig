@@ -1,6 +1,9 @@
 no_resolve: false
 asn_set:
 - '399358'
+- '400243'
+- '401551'
+- '60808'
 domain_regex_set:
 - ^chatgpt-async-webps-prod-\S+-\d+\.webpubsub\.azure\.com$
 domain_set:

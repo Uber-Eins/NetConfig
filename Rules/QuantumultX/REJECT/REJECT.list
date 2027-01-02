@@ -6,6 +6,7 @@ host,dns.weixin.qq.com,REJECT
 host,dnspod.meituan.httpdns.qcloud.com,REJECT
 host,dnspod.meituan.httpdns.start.qcloud.com,REJECT
 host,doh.iqiyi.com,REJECT
+host,hexagon-cdn.com,REJECT
 host,httpdns-api.aliyuncs.com,REJECT
 host,httpdns-sc.aliyuncs.com,REJECT
 host,httpdns.alicdn.com,REJECT

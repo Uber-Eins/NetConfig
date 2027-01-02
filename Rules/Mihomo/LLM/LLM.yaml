@@ -266,3 +266,6 @@ payload:
   - 'DOMAIN-SUFFIX,youmind.site'
   - 'DOMAIN-REGEX,^chatgpt-async-webps-prod-\S+-\d+\.webpubsub\.azure\.com$'
   - 'IP-ASN,399358'
+  - 'IP-ASN,400243'
+  - 'IP-ASN,401551'
+  - 'IP-ASN,60808'
